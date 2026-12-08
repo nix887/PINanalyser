@@ -1,0 +1,65 @@
+PinAnalyser — AdminTools Fix3 verification report
+Date: 2026-12-06
+
+Fix3 changes
+------------
+1. The source of the CREATED_AT failures was addressed across all application
+   insertion paths, rather than only changing the latest CREATE TABLE schema.
+   Existing SQLite files are not rebuilt by CREATE TABLE IF NOT EXISTS and can
+   have NOT NULL timestamp columns without a DEFAULT expression.
+2. SeedInitialAdmin now binds a timestamp for APP_USERS.CREATED_AT.
+3. RegisterUser now binds a timestamp for APP_USERS.CREATED_AT, performs the
+   duplicate lookup and insert under BEGIN IMMEDIATE, creates the USER_REGISTERED
+   audit row in the same transaction, and rolls back both rows on any failure.
+4. CreateUserAsAdmin continues to bind APP_USERS.CREATED_AT explicitly. Its
+   ADMIN_CREATED_USER audit insert now also binds AUDIT_LOG.CREATED_AT explicitly.
+5. AddAudit now binds CREATED_AT for every event, including LOGIN, PASSWORD_CHANGED,
+   INITIAL_ADMIN_CREATED, USER_REGISTERED, ADMIN_CREATED_USER and SQL audit events.
+6. Existing user database and DPAPI key are preserved; no reset or destructive
+   migration is required for this fix.
+
+Checks completed in this environment
+-------------------------------------
+- python Tests/test_repository.py: PASS.
+- Existing schema and foreign-key validation: PASS.
+- Regression test against a legacy schema with all timestamp DEFAULT clauses
+  removed (columns remain NOT NULL): PASS. It exercised first-admin insert,
+  self-registration, admin-created user insertion, and audit rows.
+- Source assertions verify all APP_USERS insertion paths explicitly bind CREATED_AT: PASS.
+- Source assertions verify AddAudit explicitly binds AUDIT_LOG.CREATED_AT: PASS.
+- Self-registration transaction and rollback structure: PASS.
+- Admin duplicate-login handling: PASS in SQLite integration test.
+- Analysis batch and analysis-result transaction test: PASS.
+- SQL console integration tests for DDL, DML, PRAGMA, ATTACH/DETACH and sensitive
+  stored columns: PASS.
+- Visual Studio project XML and filters XML parse: PASS.
+- All project source/header files listed in the project exist: PASS.
+- Resource references resolve and numeric resource IDs are unique: PASS.
+- ZIP integrity test: PASS (performed when packaging).
+
+Not verified here
+------------------
+This environment does not contain Windows, Windows SDK, MSVC, MFC, or the Windows
+resource compiler. Therefore the .sln has NOT been compiled by Visual Studio and
+the MFC dialogs have NOT been launched on Windows. The tests above exercise SQLite
+schema/SQL behavior and statically inspect the C++ source; they do not prove that
+MSVC compilation or GUI runtime is error-free. Final Windows validation is listed
+in Tests/Manual-Acceptance-Tests.md.
+
+Windows verification required
+------------------------------
+1. Extract Fix3 into a NEW folder; do not overlay Fix2.
+2. Close all PinAnalyser.exe processes.
+3. Open Fix3\PinAnalyser.sln in Visual Studio 2022.
+4. Select Debug | x64; run Build > Clean Solution, then Build > Rebuild Solution.
+5. Run the EXE from that folder's x64\Debug directory.
+6. Test admin-created user creation with a new unique login.
+7. Test self-registration with a different unique login.
+8. Confirm each new APP_USERS row and corresponding AUDIT_LOG row has a non-empty
+   CREATED_AT value.
+9. Verify both logins can authenticate and admin-created account requires a
+   password change on first login.
+10. Analyze multiple PINs and verify batch + individual results appear in History.
+
+Do not delete %LOCALAPPDATA%\PinAnalyser when applying Fix3. It contains the
+existing local database and the DPAPI-protected PIN encryption key.

@@ -1,0 +1,16 @@
+﻿.vs/
+Debug/
+Release/
+x64/
+Win32/
+*.user
+*.suo
+*.db
+*.db-wal
+*.db-shm
+*.bak
+*.tmp
+*.log
+PortableDemo/
+
+*.aps
